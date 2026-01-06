@@ -1,0 +1,107 @@
+syntax = "proto3";
+
+package aegis.common;
+
+option python_package = "aegis.protos.common";
+
+// Common timestamp message
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+// Time range within a video
+message TimeRange {
+  float start_seconds = 1;
+  float end_seconds = 2;
+}
+
+// Platform enum
+enum Platform {
+  PLATFORM_UNSPECIFIED = 0;
+  YOUTUBE = 1;
+  YOUTUBE_SHORTS = 2;
+  TIKTOK = 3;
+  INSTAGRAM_REELS = 4;
+  TWITTER = 5;
+  LINKEDIN = 6;
+  FACEBOOK = 7;
+}
+
+// Content type classification
+enum ContentType {
+  CONTENT_TYPE_UNSPECIFIED = 0;
+  TENTPOLE = 1;          // Full episode
+  MINI_EPISODE = 2;      // Self-contained sub-story
+  SHORT_CLIP = 3;        // Vertical short
+  REACTIVE = 4;          // Timely/news-driven
+}
+
+// Audience intent
+enum AudienceIntent {
+  AUDIENCE_INTENT_UNSPECIFIED = 0;
+  BEGINNER = 1;
+  GENERAL = 2;
+  ADVANCED = 3;
+  ENTERTAINMENT = 4;
+  EDUCATIONAL = 5;
+}
+
+// Segment type in narrative
+enum SegmentType {
+  SEGMENT_TYPE_UNSPECIFIED = 0;
+  EXPLANATION = 1;
+  OPINION = 2;
+  CONFLICT = 3;
+  EVIDENCE = 4;
+  CONCLUSION = 5;
+  HOOK = 6;
+  PAYOFF = 7;
+}
+
+// Status codes
+enum OperationStatus {
+  STATUS_UNSPECIFIED = 0;
+  SUCCESS = 1;
+  PENDING = 2;
+  IN_PROGRESS = 3;
+  FAILED = 4;
+  CANCELLED = 5;
+}
+
+// Generic response wrapper
+message StatusResponse {
+  OperationStatus status = 1;
+  string message = 2;
+  string request_id = 3;
+}
+
+// Pagination
+message PaginationRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+
+message PaginationResponse {
+  int32 total_items = 1;
+  int32 total_pages = 2;
+  int32 current_page = 3;
+  int32 page_size = 4;
+}
+
+// Named entity
+message NamedEntity {
+  string name = 1;
+  string entity_type = 2;  // PERSON, ORG, TOPIC, etc.
+  repeated TimeRange mentions = 3;
+  float confidence = 4;
+}
+
+// Claim with certainty
+message Claim {
+  string text = 1;
+  TimeRange time_range = 2;
+  float certainty_score = 3;  // 0-1, hedged vs definitive
+  repeated string supporting_entities = 4;
+}
+

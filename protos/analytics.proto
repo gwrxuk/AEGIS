@@ -1,0 +1,380 @@
+syntax = "proto3";
+
+package aegis.analytics;
+
+import "common.proto";
+
+option python_package = "aegis.protos.analytics";
+
+// ===========================================
+// Analytics Service - Performance tracking & experiments
+// ===========================================
+
+service AnalyticsService {
+  // Import performance data
+  rpc ImportPerformanceData(ImportPerformanceDataRequest) returns (ImportPerformanceDataResponse);
+  
+  // Get performance metrics for asset
+  rpc GetAssetPerformance(GetAssetPerformanceRequest) returns (AssetPerformance);
+  
+  // Generate weekly digest
+  rpc GenerateWeeklyDigest(GenerateWeeklyDigestRequest) returns (PerformanceDigest);
+  
+  // Create experiment
+  rpc CreateExperiment(CreateExperimentRequest) returns (ExperimentCard);
+  
+  // Update experiment with results
+  rpc UpdateExperiment(UpdateExperimentRequest) returns (ExperimentCard);
+  
+  // Get experiment
+  rpc GetExperiment(GetExperimentRequest) returns (ExperimentCard);
+  
+  // List experiments
+  rpc ListExperiments(ListExperimentsRequest) returns (ListExperimentsResponse);
+  
+  // Analyze retention patterns
+  rpc AnalyzeRetention(AnalyzeRetentionRequest) returns (RetentionAnalysis);
+  
+  // Get recommendations
+  rpc GetRecommendations(GetRecommendationsRequest) returns (RecommendationsResponse);
+}
+
+message ImportPerformanceDataRequest {
+  string asset_id = 1;
+  aegis.common.Platform platform = 2;
+  PerformanceData data = 3;
+}
+
+message ImportPerformanceDataResponse {
+  aegis.common.OperationStatus status = 1;
+  string message = 2;
+}
+
+message PerformanceData {
+  // Long-form metrics
+  LongFormMetrics long_form_metrics = 1;
+  
+  // Short-form metrics
+  ShortFormMetrics short_form_metrics = 2;
+  
+  // Cross-platform metrics
+  CrossPlatformMetrics cross_platform_metrics = 3;
+  
+  // Retention curve
+  RetentionCurve retention_curve = 4;
+  
+  aegis.common.Timestamp collected_at = 5;
+}
+
+message LongFormMetrics {
+  float ctr = 1;                    // Click-through rate
+  float average_view_duration = 2;  // In seconds
+  float average_percentage_viewed = 3;
+  int64 views = 4;
+  int64 impressions = 5;
+  int64 subscribers_gained = 6;
+  int64 subscribers_lost = 7;
+  int64 likes = 8;
+  int64 comments = 9;
+  int64 shares = 10;
+}
+
+message ShortFormMetrics {
+  float completion_rate = 1;
+  float rewatch_rate = 2;
+  float velocity = 3;  // Views per hour in first 24h
+  int64 views = 4;
+  int64 likes = 5;
+  int64 comments = 6;
+  int64 shares = 7;
+}
+
+message CrossPlatformMetrics {
+  int64 total_reach = 1;
+  int64 total_engagement = 2;
+  float distribution_lift = 3;  // Improvement from cross-posting
+  map<string, int64> reach_by_platform = 4;
+}
+
+message RetentionCurve {
+  repeated RetentionPoint points = 1;
+  float average_retention = 2;
+  repeated RetentionDropoff dropoffs = 3;
+}
+
+message RetentionPoint {
+  float timestamp_seconds = 1;
+  float retention_percentage = 2;
+}
+
+message RetentionDropoff {
+  float timestamp_seconds = 1;
+  float drop_percentage = 2;
+  string suspected_cause = 3;
+}
+
+message GetAssetPerformanceRequest {
+  string asset_id = 1;
+  aegis.common.Platform platform = 2;
+  aegis.common.TimeRange time_range = 3;  // Use for date range
+}
+
+message AssetPerformance {
+  string asset_id = 1;
+  aegis.common.Platform platform = 2;
+  
+  PerformanceData current_data = 3;
+  PerformanceData previous_period = 4;
+  
+  // Comparison
+  PerformanceComparison comparison = 5;
+  
+  // Insights
+  repeated string insights = 6;
+}
+
+message PerformanceComparison {
+  float ctr_change = 1;
+  float avd_change = 2;
+  float views_change = 3;
+  float engagement_change = 4;
+}
+
+message GenerateWeeklyDigestRequest {
+  aegis.common.Timestamp week_start = 1;
+  repeated string episode_ids = 2;  // Optional filter
+}
+
+// Performance Digest - weekly learning summary
+message PerformanceDigest {
+  string id = 1;
+  aegis.common.Timestamp week_start = 2;
+  aegis.common.Timestamp week_end = 3;
+  
+  // Summary stats
+  DigestSummary summary = 4;
+  
+  // Top performers
+  repeated AssetPerformanceSummary top_performers = 5;
+  
+  // Underperformers with diagnosis
+  repeated FailureDiagnosis underperformers = 6;
+  
+  // Patterns detected
+  repeated PatternInsight patterns = 7;
+  
+  // Recommendations
+  repeated string recommendations = 8;
+  
+  aegis.common.Timestamp generated_at = 9;
+}
+
+message DigestSummary {
+  int32 total_assets_published = 1;
+  int64 total_views = 2;
+  int64 total_engagement = 3;
+  float average_ctr = 4;
+  float average_retention = 5;
+  int32 subscribers_net = 6;
+}
+
+message AssetPerformanceSummary {
+  string asset_id = 1;
+  string title = 2;
+  aegis.common.Platform platform = 3;
+  int64 views = 4;
+  float ctr = 5;
+  float retention = 6;
+  string success_factors = 7;
+}
+
+message FailureDiagnosis {
+  string asset_id = 1;
+  string title = 2;
+  aegis.common.Platform platform = 3;
+  int64 views = 4;
+  float ctr = 5;
+  float retention = 6;
+  repeated string failure_factors = 7;
+  repeated string improvement_suggestions = 8;
+}
+
+message PatternInsight {
+  string pattern_name = 1;
+  string description = 2;
+  float confidence = 3;
+  repeated string supporting_assets = 4;
+  string actionable_insight = 5;
+}
+
+// Experiment Card - hypothesis → result
+message ExperimentCard {
+  string id = 1;
+  string name = 2;
+  
+  // Hypothesis
+  string hypothesis = 3;
+  ExperimentType experiment_type = 4;
+  
+  // Variants
+  repeated ExperimentVariant variants = 5;
+  
+  // Results
+  ExperimentResult result = 6;
+  
+  // Status
+  ExperimentStatus status = 7;
+  
+  // Learnings
+  string conclusion = 8;
+  repeated string learnings = 9;
+  bool should_replicate = 10;
+  
+  aegis.common.Timestamp created_at = 11;
+  aegis.common.Timestamp completed_at = 12;
+}
+
+enum ExperimentType {
+  EXPERIMENT_TYPE_UNSPECIFIED = 0;
+  TITLE_TEST = 1;
+  THUMBNAIL_TEST = 2;
+  HOOK_TEST = 3;
+  TIMING_TEST = 4;
+  PLATFORM_TEST = 5;
+}
+
+enum ExperimentStatus {
+  EXPERIMENT_STATUS_UNSPECIFIED = 0;
+  DRAFT = 1;
+  RUNNING = 2;
+  COMPLETED = 3;
+  INCONCLUSIVE = 4;
+  CANCELLED = 5;
+}
+
+message ExperimentVariant {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  bool is_control = 4;
+  map<string, string> parameters = 5;
+  ExperimentMetrics metrics = 6;
+}
+
+message ExperimentMetrics {
+  float ctr = 1;
+  float retention = 2;
+  int64 views = 3;
+  int64 impressions = 4;
+  float engagement_rate = 5;
+}
+
+message ExperimentResult {
+  string winning_variant_id = 1;
+  float confidence_level = 2;
+  float lift_percentage = 3;
+  bool is_statistically_significant = 4;
+  string summary = 5;
+}
+
+message CreateExperimentRequest {
+  string name = 1;
+  string hypothesis = 2;
+  ExperimentType experiment_type = 3;
+  repeated ExperimentVariant variants = 4;
+  string asset_id = 5;
+}
+
+message UpdateExperimentRequest {
+  string experiment_id = 1;
+  repeated ExperimentVariant variants = 2;
+  ExperimentResult result = 3;
+  ExperimentStatus status = 4;
+  string conclusion = 5;
+  repeated string learnings = 6;
+}
+
+message GetExperimentRequest {
+  string experiment_id = 1;
+}
+
+message ListExperimentsRequest {
+  aegis.common.PaginationRequest pagination = 1;
+  ExperimentStatus status = 2;
+  ExperimentType experiment_type = 3;
+}
+
+message ListExperimentsResponse {
+  repeated ExperimentCard experiments = 1;
+  aegis.common.PaginationResponse pagination = 2;
+}
+
+message AnalyzeRetentionRequest {
+  repeated string asset_ids = 1;
+  aegis.common.Platform platform = 2;
+}
+
+message RetentionAnalysis {
+  // Clustered retention patterns
+  repeated RetentionCluster clusters = 1;
+  
+  // Common dropoff points
+  repeated CommonDropoff common_dropoffs = 2;
+  
+  // Success patterns
+  repeated RetentionPattern success_patterns = 3;
+}
+
+message RetentionCluster {
+  string cluster_id = 1;
+  string name = 2;
+  string description = 3;
+  float average_retention = 4;
+  repeated string asset_ids = 5;
+  RetentionCurve representative_curve = 6;
+}
+
+message CommonDropoff {
+  float relative_position = 1;  // 0-1, position in video
+  float average_drop = 2;
+  repeated string likely_causes = 3;
+  repeated string recommendations = 4;
+}
+
+message RetentionPattern {
+  string pattern_name = 1;
+  string description = 2;
+  float retention_impact = 3;
+  repeated string example_assets = 4;
+}
+
+message GetRecommendationsRequest {
+  string episode_id = 1;
+  RecommendationType recommendation_type = 2;
+}
+
+enum RecommendationType {
+  RECOMMENDATION_TYPE_UNSPECIFIED = 0;
+  TITLE_OPTIMIZATION = 1;
+  THUMBNAIL_OPTIMIZATION = 2;
+  CONTENT_STRUCTURE = 3;
+  POSTING_TIME = 4;
+  PLATFORM_STRATEGY = 5;
+  GENERAL = 6;
+}
+
+message RecommendationsResponse {
+  repeated Recommendation recommendations = 1;
+}
+
+message Recommendation {
+  string id = 1;
+  RecommendationType type = 2;
+  string title = 3;
+  string description = 4;
+  float expected_impact = 5;
+  float confidence = 6;
+  repeated string supporting_evidence = 7;
+  string action_item = 8;
+}
+

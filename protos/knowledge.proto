@@ -1,0 +1,316 @@
+syntax = "proto3";
+
+package aegis.knowledge;
+
+import "common.proto";
+
+option python_package = "aegis.protos.knowledge";
+
+// ===========================================
+// Knowledge Base Service - Compounding memory
+// ===========================================
+
+service KnowledgeBaseService {
+  // Store a learning/pattern
+  rpc StoreLearning(StoreLearningRequest) returns (Learning);
+  
+  // Get learning by ID
+  rpc GetLearning(GetLearningRequest) returns (Learning);
+  
+  // Search learnings
+  rpc SearchLearnings(SearchLearningsRequest) returns (SearchLearningsResponse);
+  
+  // Store a template (title, hook, etc.)
+  rpc StoreTemplate(StoreTemplateRequest) returns (Template);
+  
+  // Get templates by type
+  rpc GetTemplates(GetTemplatesRequest) returns (GetTemplatesResponse);
+  
+  // Store best practice
+  rpc StoreBestPractice(StoreBestPracticeRequest) returns (BestPractice);
+  
+  // Get best practices by platform
+  rpc GetBestPractices(GetBestPracticesRequest) returns (GetBestPracticesResponse);
+  
+  // Query knowledge (semantic search)
+  rpc QueryKnowledge(QueryKnowledgeRequest) returns (QueryKnowledgeResponse);
+  
+  // Get playbooks
+  rpc GetPlaybooks(GetPlaybooksRequest) returns (GetPlaybooksResponse);
+  
+  // Create playbook
+  rpc CreatePlaybook(CreatePlaybookRequest) returns (Playbook);
+}
+
+message StoreLearningRequest {
+  string title = 1;
+  string description = 2;
+  LearningCategory category = 3;
+  repeated string tags = 4;
+  float impact_score = 5;
+  repeated string supporting_asset_ids = 6;
+  string source_experiment_id = 7;
+  map<string, string> metadata = 8;
+}
+
+enum LearningCategory {
+  LEARNING_CATEGORY_UNSPECIFIED = 0;
+  TITLE_FORMULA = 1;
+  HOOK_PATTERN = 2;
+  RETENTION_STRUCTURE = 3;
+  THUMBNAIL_STYLE = 4;
+  TIMING_INSIGHT = 5;
+  PLATFORM_BEHAVIOR = 6;
+  AUDIENCE_PREFERENCE = 7;
+  FAILURE_MODE = 8;
+}
+
+// Learning - stored insight
+message Learning {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  LearningCategory category = 4;
+  repeated string tags = 5;
+  
+  // Evidence
+  float impact_score = 6;  // How much this improved metrics
+  int32 times_validated = 7;
+  repeated string supporting_asset_ids = 8;
+  string source_experiment_id = 9;
+  
+  // Status
+  LearningStatus status = 10;
+  
+  aegis.common.Timestamp created_at = 11;
+  aegis.common.Timestamp last_validated_at = 12;
+  
+  map<string, string> metadata = 13;
+}
+
+enum LearningStatus {
+  LEARNING_STATUS_UNSPECIFIED = 0;
+  HYPOTHESIS = 1;      // Not yet validated
+  VALIDATED = 2;       // Proven effective
+  DEPRECATED = 3;      // No longer effective
+  CONTEXTUAL = 4;      // Works in specific contexts
+}
+
+message GetLearningRequest {
+  string learning_id = 1;
+}
+
+message SearchLearningsRequest {
+  aegis.common.PaginationRequest pagination = 1;
+  LearningCategory category = 2;
+  repeated string tags = 3;
+  LearningStatus status = 4;
+  float min_impact_score = 5;
+}
+
+message SearchLearningsResponse {
+  repeated Learning learnings = 1;
+  aegis.common.PaginationResponse pagination = 2;
+}
+
+message StoreTemplateRequest {
+  string name = 1;
+  TemplateType template_type = 2;
+  string template_text = 3;
+  repeated string variables = 4;  // Placeholders in template
+  repeated aegis.common.ContentType applicable_content_types = 5;
+  repeated aegis.common.Platform applicable_platforms = 6;
+  float effectiveness_score = 7;
+  repeated string example_uses = 8;
+}
+
+enum TemplateType {
+  TEMPLATE_TYPE_UNSPECIFIED = 0;
+  TITLE_TEMPLATE = 1;
+  HOOK_TEMPLATE = 2;
+  DESCRIPTION_TEMPLATE = 3;
+  CTA_TEMPLATE = 4;
+  THUMBNAIL_CONCEPT = 5;
+}
+
+message Template {
+  string id = 1;
+  string name = 2;
+  TemplateType template_type = 3;
+  string template_text = 4;
+  repeated string variables = 5;
+  
+  // Applicability
+  repeated aegis.common.ContentType applicable_content_types = 6;
+  repeated aegis.common.Platform applicable_platforms = 7;
+  
+  // Effectiveness
+  float effectiveness_score = 8;
+  int32 times_used = 9;
+  int32 times_successful = 10;
+  
+  // Examples
+  repeated string example_uses = 11;
+  
+  aegis.common.Timestamp created_at = 12;
+  aegis.common.Timestamp updated_at = 13;
+}
+
+message GetTemplatesRequest {
+  TemplateType template_type = 1;
+  aegis.common.ContentType content_type = 2;
+  aegis.common.Platform platform = 3;
+  float min_effectiveness_score = 4;
+  aegis.common.PaginationRequest pagination = 5;
+}
+
+message GetTemplatesResponse {
+  repeated Template templates = 1;
+  aegis.common.PaginationResponse pagination = 2;
+}
+
+message StoreBestPracticeRequest {
+  string title = 1;
+  string description = 2;
+  aegis.common.Platform platform = 3;
+  aegis.common.ContentType content_type = 4;
+  BestPracticeCategory category = 5;
+  repeated string action_items = 6;
+  repeated string avoid_items = 7;
+  float confidence = 8;
+  repeated string sources = 9;
+}
+
+enum BestPracticeCategory {
+  BEST_PRACTICE_CATEGORY_UNSPECIFIED = 0;
+  POSTING_STRATEGY = 1;
+  FORMAT_SPECS = 2;
+  ENGAGEMENT_TACTICS = 3;
+  ALGORITHM_BEHAVIOR = 4;
+  AUDIENCE_BUILDING = 5;
+  CONTENT_STRATEGY = 6;
+}
+
+message BestPractice {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  
+  // Context
+  aegis.common.Platform platform = 4;
+  aegis.common.ContentType content_type = 5;
+  BestPracticeCategory category = 6;
+  
+  // Guidance
+  repeated string action_items = 7;
+  repeated string avoid_items = 8;
+  
+  // Confidence
+  float confidence = 9;
+  int32 times_validated = 10;
+  repeated string sources = 11;
+  
+  aegis.common.Timestamp created_at = 12;
+  aegis.common.Timestamp updated_at = 13;
+}
+
+message GetBestPracticesRequest {
+  aegis.common.Platform platform = 1;
+  aegis.common.ContentType content_type = 2;
+  BestPracticeCategory category = 3;
+  aegis.common.PaginationRequest pagination = 4;
+}
+
+message GetBestPracticesResponse {
+  repeated BestPractice best_practices = 1;
+  aegis.common.PaginationResponse pagination = 2;
+}
+
+message QueryKnowledgeRequest {
+  string query = 1;
+  int32 max_results = 2;
+  repeated KnowledgeType knowledge_types = 3;
+  float min_relevance_score = 4;
+}
+
+enum KnowledgeType {
+  KNOWLEDGE_TYPE_UNSPECIFIED = 0;
+  KNOWLEDGE_LEARNING = 1;
+  KNOWLEDGE_TEMPLATE = 2;
+  KNOWLEDGE_BEST_PRACTICE = 3;
+  KNOWLEDGE_PLAYBOOK = 4;
+}
+
+message QueryKnowledgeResponse {
+  repeated KnowledgeResult results = 1;
+}
+
+message KnowledgeResult {
+  KnowledgeType type = 1;
+  string id = 2;
+  string title = 3;
+  string summary = 4;
+  float relevance_score = 5;
+  
+  oneof content {
+    Learning learning = 6;
+    Template template = 7;
+    BestPractice best_practice = 8;
+    Playbook playbook = 9;
+  }
+}
+
+message GetPlaybooksRequest {
+  aegis.common.Platform platform = 1;
+  aegis.common.ContentType content_type = 2;
+  aegis.common.PaginationRequest pagination = 3;
+}
+
+message GetPlaybooksResponse {
+  repeated Playbook playbooks = 1;
+  aegis.common.PaginationResponse pagination = 2;
+}
+
+message CreatePlaybookRequest {
+  string name = 1;
+  string description = 2;
+  repeated aegis.common.Platform applicable_platforms = 3;
+  repeated aegis.common.ContentType applicable_content_types = 4;
+  repeated PlaybookStep steps = 5;
+  repeated string learning_ids = 6;
+  repeated string template_ids = 7;
+}
+
+message Playbook {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  
+  // Applicability
+  repeated aegis.common.Platform applicable_platforms = 4;
+  repeated aegis.common.ContentType applicable_content_types = 5;
+  
+  // Steps
+  repeated PlaybookStep steps = 6;
+  
+  // Referenced knowledge
+  repeated string learning_ids = 7;
+  repeated string template_ids = 8;
+  
+  // Effectiveness
+  float success_rate = 9;
+  int32 times_used = 10;
+  
+  aegis.common.Timestamp created_at = 11;
+  aegis.common.Timestamp updated_at = 12;
+}
+
+message PlaybookStep {
+  int32 order = 1;
+  string title = 2;
+  string description = 3;
+  string action_type = 4;
+  map<string, string> parameters = 5;
+  bool is_optional = 6;
+}
+

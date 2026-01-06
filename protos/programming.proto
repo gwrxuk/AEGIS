@@ -1,0 +1,190 @@
+syntax = "proto3";
+
+package aegis.programming;
+
+import "common.proto";
+
+option python_package = "aegis.protos.programming";
+
+// ===========================================
+// Programming Service - Content mapping & planning
+// ===========================================
+
+service ProgrammingService {
+  // Generate content map from episode
+  rpc GenerateContentMap(GenerateContentMapRequest) returns (ContentMap);
+  
+  // Get content map
+  rpc GetContentMap(GetContentMapRequest) returns (ContentMap);
+  
+  // Update content map
+  rpc UpdateContentMap(UpdateContentMapRequest) returns (ContentMap);
+  
+  // Generate weekly programming plan
+  rpc GenerateProgrammingPlan(GenerateProgrammingPlanRequest) returns (ProgrammingPlan);
+  
+  // Get programming plan
+  rpc GetProgrammingPlan(GetProgrammingPlanRequest) returns (ProgrammingPlan);
+  
+  // List all content maps
+  rpc ListContentMaps(ListContentMapsRequest) returns (ListContentMapsResponse);
+  
+  // Extract clip candidates
+  rpc ExtractClipCandidates(ExtractClipCandidatesRequest) returns (ExtractClipCandidatesResponse);
+}
+
+message GenerateContentMapRequest {
+  string episode_id = 1;
+  repeated aegis.common.Platform target_platforms = 2;
+  ContentMapConfig config = 3;
+}
+
+message ContentMapConfig {
+  int32 max_mini_episodes = 1;
+  int32 max_short_clips = 2;
+  bool include_reactive_content = 3;
+  repeated string priority_topics = 4;
+  int32 min_clip_duration_seconds = 5;
+  int32 max_clip_duration_seconds = 6;
+}
+
+// Content Map - single source of truth for derived assets
+message ContentMap {
+  string id = 1;
+  string episode_id = 2;
+  
+  // Asset hierarchy
+  ContentAsset tentpole = 3;
+  repeated ContentAsset mini_episodes = 4;
+  repeated ContentAsset short_clips = 5;
+  repeated ContentAsset reactive_content = 6;
+  
+  // Platform assignments
+  repeated PlatformAssignment platform_assignments = 7;
+  
+  // Metadata
+  aegis.common.Timestamp created_at = 8;
+  aegis.common.Timestamp updated_at = 9;
+  aegis.common.OperationStatus status = 10;
+}
+
+message ContentAsset {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  aegis.common.TimeRange time_range = 4;
+  aegis.common.ContentType content_type = 5;
+  
+  // Narrative context
+  string narrative_summary = 6;
+  repeated string key_topics = 7;
+  float engagement_score = 8;
+  
+  // Production status
+  ProductionStatus production_status = 9;
+  
+  // Target audience
+  aegis.common.AudienceIntent target_audience = 10;
+}
+
+enum ProductionStatus {
+  PRODUCTION_STATUS_UNSPECIFIED = 0;
+  IDENTIFIED = 1;    // AI identified this clip
+  APPROVED = 2;      // Human approved
+  IN_EDITING = 3;    // Being edited
+  READY = 4;         // Ready for distribution
+  PUBLISHED = 5;     // Already published
+  REJECTED = 6;      // Human rejected
+}
+
+message PlatformAssignment {
+  string asset_id = 1;
+  aegis.common.Platform platform = 2;
+  int32 priority = 3;  // 1 = highest
+  string scheduling_notes = 4;
+}
+
+message GetContentMapRequest {
+  string content_map_id = 1;
+}
+
+message UpdateContentMapRequest {
+  string content_map_id = 1;
+  repeated ContentAsset assets_to_add = 2;
+  repeated string asset_ids_to_remove = 3;
+  repeated ContentAsset assets_to_update = 4;
+}
+
+message GenerateProgrammingPlanRequest {
+  repeated string episode_ids = 1;
+  aegis.common.Timestamp week_start = 2;
+  ProgrammingConstraints constraints = 3;
+}
+
+message ProgrammingConstraints {
+  int32 max_posts_per_day = 1;
+  int32 max_posts_per_platform_per_day = 2;
+  repeated aegis.common.Platform target_platforms = 3;
+  float topic_diversity_weight = 4;  // 0-1
+  bool prioritize_timely_content = 5;
+}
+
+message ProgrammingPlan {
+  string id = 1;
+  aegis.common.Timestamp week_start = 2;
+  aegis.common.Timestamp week_end = 3;
+  
+  repeated ScheduledPost scheduled_posts = 4;
+  
+  // Analytics
+  int32 total_posts = 5;
+  map<string, int32> posts_per_platform = 6;
+  repeated string topics_covered = 7;
+  
+  aegis.common.Timestamp created_at = 8;
+}
+
+message ScheduledPost {
+  string id = 1;
+  string asset_id = 2;
+  aegis.common.Platform platform = 3;
+  aegis.common.Timestamp scheduled_time = 4;
+  string rationale = 5;  // Why this timing/platform
+  int32 priority = 6;
+}
+
+message GetProgrammingPlanRequest {
+  string plan_id = 1;
+}
+
+message ListContentMapsRequest {
+  aegis.common.PaginationRequest pagination = 1;
+  string episode_id = 2;  // Filter by episode
+}
+
+message ListContentMapsResponse {
+  repeated ContentMap content_maps = 1;
+  aegis.common.PaginationResponse pagination = 2;
+}
+
+message ExtractClipCandidatesRequest {
+  string episode_id = 1;
+  aegis.common.ContentType target_type = 2;
+  int32 max_candidates = 3;
+  float min_engagement_score = 4;
+}
+
+message ExtractClipCandidatesResponse {
+  repeated ClipCandidate candidates = 1;
+}
+
+message ClipCandidate {
+  aegis.common.TimeRange time_range = 1;
+  string suggested_title = 2;
+  string narrative_hook = 3;
+  float engagement_score = 4;
+  aegis.common.ContentType suggested_type = 5;
+  string extraction_rationale = 6;
+  repeated aegis.common.Platform recommended_platforms = 7;
+}
+

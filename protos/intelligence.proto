@@ -1,0 +1,157 @@
+syntax = "proto3";
+
+package aegis.intelligence;
+
+import "common.proto";
+
+option python_package = "aegis.protos.intelligence";
+
+// ===========================================
+// Content Intelligence Service - LLM-driven analysis
+// ===========================================
+
+service IntelligenceService {
+  // Analyze episode content
+  rpc AnalyzeEpisode(AnalyzeEpisodeRequest) returns (AnalyzeEpisodeResponse);
+  
+  // Get narrative graph for episode
+  rpc GetNarrativeGraph(GetNarrativeGraphRequest) returns (NarrativeGraph);
+  
+  // Classify segments
+  rpc ClassifySegments(ClassifySegmentsRequest) returns (ClassifySegmentsResponse);
+  
+  // Detect narrative arcs
+  rpc DetectNarrativeArcs(DetectNarrativeArcsRequest) returns (DetectNarrativeArcsResponse);
+  
+  // Extract claims with certainty
+  rpc ExtractClaims(ExtractClaimsRequest) returns (ExtractClaimsResponse);
+  
+  // Identify audience intent
+  rpc IdentifyAudienceIntent(IdentifyAudienceIntentRequest) returns (IdentifyAudienceIntentResponse);
+}
+
+message AnalyzeEpisodeRequest {
+  string episode_id = 1;
+  repeated AnalysisType analysis_types = 2;
+  bool force_reanalyze = 3;
+}
+
+enum AnalysisType {
+  ANALYSIS_TYPE_UNSPECIFIED = 0;
+  NARRATIVE_ARC = 1;
+  SEGMENT_CLASSIFICATION = 2;
+  CLAIM_EXTRACTION = 3;
+  AUDIENCE_INTENT = 4;
+  ENTITY_LINKING = 5;
+  FULL_ANALYSIS = 6;
+}
+
+message AnalyzeEpisodeResponse {
+  string episode_id = 1;
+  string job_id = 2;
+  aegis.common.OperationStatus status = 3;
+  NarrativeGraph narrative_graph = 4;
+}
+
+message GetNarrativeGraphRequest {
+  string episode_id = 1;
+}
+
+// Narrative Graph - links ideas, stakes, and outcomes
+message NarrativeGraph {
+  string episode_id = 1;
+  repeated NarrativeNode nodes = 2;
+  repeated NarrativeEdge edges = 3;
+  repeated NarrativeArc arcs = 4;
+  aegis.common.Timestamp analyzed_at = 5;
+}
+
+message NarrativeNode {
+  string id = 1;
+  aegis.common.TimeRange time_range = 2;
+  aegis.common.SegmentType segment_type = 3;
+  string content_summary = 4;
+  float importance_score = 5;  // 0-1
+  repeated string related_entities = 6;
+}
+
+message NarrativeEdge {
+  string from_node_id = 1;
+  string to_node_id = 2;
+  string relationship_type = 3;  // LEADS_TO, SUPPORTS, CONTRADICTS, etc.
+  float strength = 4;
+}
+
+// Narrative arc: setup → tension → insight → payoff
+message NarrativeArc {
+  string id = 1;
+  string title = 2;
+  aegis.common.TimeRange time_range = 3;
+  
+  NarrativeNode setup = 4;
+  NarrativeNode tension = 5;
+  NarrativeNode insight = 6;
+  NarrativeNode payoff = 7;
+  
+  float completeness_score = 8;  // How complete is this arc
+  float engagement_potential = 9;  // Predicted audience interest
+}
+
+message ClassifySegmentsRequest {
+  string episode_id = 1;
+  repeated aegis.common.TimeRange time_ranges = 2;  // Optional: specific ranges
+}
+
+message ClassifySegmentsResponse {
+  repeated ClassifiedSegment segments = 1;
+}
+
+message ClassifiedSegment {
+  aegis.common.TimeRange time_range = 1;
+  aegis.common.SegmentType primary_type = 2;
+  repeated SegmentTypeScore type_scores = 3;
+  string summary = 4;
+}
+
+message SegmentTypeScore {
+  aegis.common.SegmentType segment_type = 1;
+  float score = 2;
+}
+
+message DetectNarrativeArcsRequest {
+  string episode_id = 1;
+  int32 min_arc_duration_seconds = 2;  // Minimum arc length
+  float min_completeness_score = 3;    // Filter by completeness
+}
+
+message DetectNarrativeArcsResponse {
+  repeated NarrativeArc arcs = 1;
+  int32 total_arcs_found = 2;
+}
+
+message ExtractClaimsRequest {
+  string episode_id = 1;
+  float min_certainty_threshold = 2;  // Filter by certainty
+}
+
+message ExtractClaimsResponse {
+  repeated aegis.common.Claim claims = 1;
+  int32 total_claims = 2;
+  float average_certainty = 3;
+}
+
+message IdentifyAudienceIntentRequest {
+  string episode_id = 1;
+}
+
+message IdentifyAudienceIntentResponse {
+  repeated AudienceIntentScore intents = 1;
+  aegis.common.AudienceIntent primary_intent = 2;
+  string reasoning = 3;
+}
+
+message AudienceIntentScore {
+  aegis.common.AudienceIntent intent = 1;
+  float score = 2;
+}
+

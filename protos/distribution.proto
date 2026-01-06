@@ -1,0 +1,202 @@
+syntax = "proto3";
+
+package aegis.distribution;
+
+import "common.proto";
+
+option python_package = "aegis.protos.distribution";
+
+// ===========================================
+// Distribution Service - Multi-platform orchestration
+// ===========================================
+
+service DistributionService {
+  // Create distribution plan for an asset
+  rpc CreateDistributionPlan(CreateDistributionPlanRequest) returns (DistributionPlan);
+  
+  // Get distribution plan
+  rpc GetDistributionPlan(GetDistributionPlanRequest) returns (DistributionPlan);
+  
+  // Update distribution plan
+  rpc UpdateDistributionPlan(UpdateDistributionPlanRequest) returns (DistributionPlan);
+  
+  // Generate platform variants
+  rpc GeneratePlatformVariants(GeneratePlatformVariantsRequest) returns (GeneratePlatformVariantsResponse);
+  
+  // Check asset readiness
+  rpc CheckAssetReadiness(CheckAssetReadinessRequest) returns (AssetReadinessReport);
+  
+  // Get release sequence
+  rpc GetReleaseSequence(GetReleaseSequenceRequest) returns (ReleaseSequence);
+  
+  // List distribution plans
+  rpc ListDistributionPlans(ListDistributionPlansRequest) returns (ListDistributionPlansResponse);
+}
+
+message CreateDistributionPlanRequest {
+  string asset_id = 1;
+  string content_map_id = 2;
+  repeated aegis.common.Platform target_platforms = 3;
+  DistributionConfig config = 4;
+}
+
+message DistributionConfig {
+  ReleaseStrategy release_strategy = 1;
+  int32 hours_between_releases = 2;
+  repeated aegis.common.Platform priority_platforms = 3;
+  bool auto_generate_variants = 4;
+}
+
+enum ReleaseStrategy {
+  RELEASE_STRATEGY_UNSPECIFIED = 0;
+  SIMULTANEOUS = 1;        // All platforms at once
+  STAGGERED = 2;           // Sequential by platform
+  FLAGSHIP_FIRST = 3;      // Main video, then clips, then shorts
+  REVERSE = 4;             // Shorts first to build anticipation
+}
+
+// Distribution Plan - platform-native rollout
+message DistributionPlan {
+  string id = 1;
+  string asset_id = 2;
+  string content_map_id = 3;
+  
+  // Platform variants
+  repeated PlatformVariant variants = 4;
+  
+  // Release schedule
+  ReleaseSequence release_sequence = 5;
+  
+  // Readiness status
+  AssetReadinessReport readiness = 6;
+  
+  // Status
+  aegis.common.OperationStatus status = 7;
+  
+  aegis.common.Timestamp created_at = 8;
+  aegis.common.Timestamp updated_at = 9;
+}
+
+message PlatformVariant {
+  string id = 1;
+  aegis.common.Platform platform = 2;
+  
+  // Platform-specific copy
+  string title = 3;
+  string description = 4;
+  repeated string hashtags = 5;
+  
+  // Format specifications
+  AspectRatio aspect_ratio = 6;
+  CaptionStyle caption_style = 7;
+  
+  // Platform-specific metadata
+  map<string, string> platform_metadata = 8;
+  
+  // Validation
+  bool is_valid = 9;
+  repeated string validation_issues = 10;
+}
+
+enum AspectRatio {
+  ASPECT_RATIO_UNSPECIFIED = 0;
+  LANDSCAPE_16_9 = 1;     // 16:9 - YouTube, etc.
+  PORTRAIT_9_16 = 2;      // 9:16 - Shorts, TikTok, Reels
+  SQUARE_1_1 = 3;         // 1:1 - Instagram feed
+  PORTRAIT_4_5 = 4;       // 4:5 - Instagram feed
+}
+
+enum CaptionStyle {
+  CAPTION_STYLE_UNSPECIFIED = 0;
+  NONE = 1;
+  BURNED_IN = 2;          // Permanent captions
+  SRT = 3;                // Separate subtitle file
+  AUTO_GENERATED = 4;     // Platform auto-captions
+}
+
+message ReleaseSequence {
+  repeated ScheduledRelease releases = 1;
+  ReleaseStrategy strategy = 2;
+  aegis.common.Timestamp sequence_start = 3;
+  aegis.common.Timestamp sequence_end = 4;
+}
+
+message ScheduledRelease {
+  string variant_id = 1;
+  aegis.common.Platform platform = 2;
+  aegis.common.Timestamp scheduled_time = 3;
+  int32 sequence_order = 4;
+  string rationale = 5;
+  ReleaseStatus status = 6;
+}
+
+enum ReleaseStatus {
+  RELEASE_STATUS_UNSPECIFIED = 0;
+  SCHEDULED = 1;
+  READY = 2;
+  PUBLISHING = 3;
+  PUBLISHED = 4;
+  FAILED = 5;
+  CANCELLED = 6;
+}
+
+message GetDistributionPlanRequest {
+  string plan_id = 1;
+}
+
+message UpdateDistributionPlanRequest {
+  string plan_id = 1;
+  repeated PlatformVariant variants_to_update = 2;
+  ReleaseSequence new_sequence = 3;
+}
+
+message GeneratePlatformVariantsRequest {
+  string asset_id = 1;
+  string source_variant_id = 2;  // Base variant to adapt
+  repeated aegis.common.Platform target_platforms = 3;
+}
+
+message GeneratePlatformVariantsResponse {
+  repeated PlatformVariant variants = 1;
+}
+
+message CheckAssetReadinessRequest {
+  string asset_id = 1;
+  aegis.common.Platform platform = 2;
+}
+
+message AssetReadinessReport {
+  string asset_id = 1;
+  bool is_ready = 2;
+  float readiness_score = 3;  // 0-100
+  
+  // Checklist items
+  repeated ReadinessCheckItem checklist = 4;
+  
+  // Missing items
+  repeated string missing_items = 5;
+  repeated string warnings = 6;
+}
+
+message ReadinessCheckItem {
+  string name = 1;
+  bool completed = 2;
+  bool required = 3;
+  string notes = 4;
+}
+
+message GetReleaseSequenceRequest {
+  string plan_id = 1;
+}
+
+message ListDistributionPlansRequest {
+  aegis.common.PaginationRequest pagination = 1;
+  string content_map_id = 2;
+  aegis.common.OperationStatus status = 3;
+}
+
+message ListDistributionPlansResponse {
+  repeated DistributionPlan plans = 1;
+  aegis.common.PaginationResponse pagination = 2;
+}
+

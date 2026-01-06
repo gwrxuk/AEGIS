@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package aegis.ingest;
+
+import "common.proto";
+
+option python_package = "aegis.protos.ingest";
+
+// ===========================================
+// Ingest Service - Media normalization
+// ===========================================
+
+service IngestService {
+  // Upload and process new media
+  rpc IngestMedia(IngestMediaRequest) returns (IngestMediaResponse);
+  
+  // Get status of ingestion job
+  rpc GetIngestStatus(GetIngestStatusRequest) returns (GetIngestStatusResponse);
+  
+  // Get Episode Intelligence Object
+  rpc GetEpisode(GetEpisodeRequest) returns (EpisodeIntelligenceObject);
+  
+  // List all episodes
+  rpc ListEpisodes(ListEpisodesRequest) returns (ListEpisodesResponse);
+  
+  // Update episode metadata
+  rpc UpdateEpisode(UpdateEpisodeRequest) returns (EpisodeIntelligenceObject);
+  
+  // Delete episode
+  rpc DeleteEpisode(DeleteEpisodeRequest) returns (aegis.common.StatusResponse);
+}
+
+// Request to ingest new media
+message IngestMediaRequest {
+  oneof source {
+    string file_path = 1;      // Local file path
+    string url = 2;            // Remote URL
+    bytes file_content = 3;    // Direct upload
+  }
+  string title = 4;
+  string description = 5;
+  map<string, string> metadata = 6;  // Custom metadata
+  bool transcribe = 7;               // Auto-transcribe if true
+  string creator_notes = 8;
+  repeated string guest_names = 9;
+}
+
+message IngestMediaResponse {
+  string episode_id = 1;
+  string job_id = 2;
+  aegis.common.OperationStatus status = 3;
+  string message = 4;
+}
+
+message GetIngestStatusRequest {
+  string job_id = 1;
+}
+
+message GetIngestStatusResponse {
+  string job_id = 1;
+  string episode_id = 2;
+  aegis.common.OperationStatus status = 3;
+  float progress = 4;  // 0-100
+  string current_step = 5;
+  string error_message = 6;
+}
+
+// Episode Intelligence Object - canonical representation
+message EpisodeIntelligenceObject {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  float duration_seconds = 4;
+  
+  // Transcript with timestamps
+  repeated TranscriptSegment transcript = 5;
+  
+  // Topic segmentation
+  repeated TopicSegment topics = 6;
+  
+  // Extracted entities
+  repeated aegis.common.NamedEntity entities = 7;
+  
+  // Claims made in content
+  repeated aegis.common.Claim claims = 8;
+  
+  // Audience intent tags
+  repeated aegis.common.AudienceIntent audience_intents = 9;
+  
+  // Metadata
+  map<string, string> metadata = 10;
+  aegis.common.Timestamp created_at = 11;
+  aegis.common.Timestamp updated_at = 12;
+  
+  // Processing status
+  aegis.common.OperationStatus processing_status = 13;
+  
+  // Guest information
+  repeated string guests = 14;
+  string creator_notes = 15;
+}
+
+message TranscriptSegment {
+  aegis.common.TimeRange time_range = 1;
+  string speaker = 2;
+  string text = 3;
+  float confidence = 4;
+}
+
+message TopicSegment {
+  aegis.common.TimeRange time_range = 1;
+  string topic = 2;
+  string summary = 3;
+  repeated string keywords = 4;
+}
+
+message GetEpisodeRequest {
+  string episode_id = 1;
+}
+
+message ListEpisodesRequest {
+  aegis.common.PaginationRequest pagination = 1;
+  string search_query = 2;
+  repeated string tags = 3;
+}
+
+message ListEpisodesResponse {
+  repeated EpisodeIntelligenceObject episodes = 1;
+  aegis.common.PaginationResponse pagination = 2;
+}
+
+message UpdateEpisodeRequest {
+  string episode_id = 1;
+  optional string title = 2;
+  optional string description = 3;
+  map<string, string> metadata = 4;
+  repeated string guests = 5;
+  optional string creator_notes = 6;
+}
+
+message DeleteEpisodeRequest {
+  string episode_id = 1;
+}
+

@@ -1,0 +1,233 @@
+syntax = "proto3";
+
+package aegis.packaging;
+
+import "common.proto";
+
+option python_package = "aegis.protos.packaging";
+
+// ===========================================
+// Packaging Service - Titles, hooks, thumbnails
+// ===========================================
+
+service PackagingService {
+  // Generate packaging spec for an asset
+  rpc GeneratePackagingSpec(GeneratePackagingSpecRequest) returns (PackagingSpec);
+  
+  // Get packaging spec
+  rpc GetPackagingSpec(GetPackagingSpecRequest) returns (PackagingSpec);
+  
+  // Generate title variants
+  rpc GenerateTitles(GenerateTitlesRequest) returns (GenerateTitlesResponse);
+  
+  // Generate hooks/cold opens
+  rpc GenerateHooks(GenerateHooksRequest) returns (GenerateHooksResponse);
+  
+  // Generate thumbnail concepts
+  rpc GenerateThumbnailConcepts(GenerateThumbnailConceptsRequest) returns (GenerateThumbnailConceptsResponse);
+  
+  // Validate packaging against guardrails
+  rpc ValidatePackaging(ValidatePackagingRequest) returns (ValidatePackagingResponse);
+  
+  // List packaging specs
+  rpc ListPackagingSpecs(ListPackagingSpecsRequest) returns (ListPackagingSpecsResponse);
+}
+
+message GeneratePackagingSpecRequest {
+  string asset_id = 1;
+  string episode_id = 2;
+  aegis.common.Platform target_platform = 3;
+  PackagingConfig config = 4;
+}
+
+message PackagingConfig {
+  int32 num_title_variants = 1;
+  int32 num_hook_variants = 2;
+  int32 num_thumbnail_concepts = 3;
+  string brand_voice = 4;  // Tone/style guidelines
+  repeated string avoid_phrases = 5;
+  float max_clickbait_score = 6;  // 0-1, lower = more conservative
+}
+
+// Packaging Spec - all packaging elements for an asset
+message PackagingSpec {
+  string id = 1;
+  string asset_id = 2;
+  string episode_id = 3;
+  aegis.common.Platform platform = 4;
+  
+  // Generated elements
+  repeated TitleVariant titles = 5;
+  repeated HookVariant hooks = 6;
+  repeated ThumbnailConcept thumbnails = 7;
+  
+  // Metadata
+  string description = 8;
+  repeated string chapters = 9;
+  string pinned_comment = 10;
+  repeated string hashtags = 11;
+  
+  // Validation results
+  PackagingValidation validation = 12;
+  
+  // Selection status
+  string selected_title_id = 13;
+  string selected_hook_id = 14;
+  string selected_thumbnail_id = 15;
+  
+  aegis.common.Timestamp created_at = 16;
+  aegis.common.Timestamp updated_at = 17;
+}
+
+message TitleVariant {
+  string id = 1;
+  string text = 2;
+  TitleIntent intent = 3;
+  float predicted_ctr = 4;
+  float clickbait_score = 5;  // 0-1, higher = more clickbait
+  string rationale = 6;
+  bool is_selected = 7;
+}
+
+enum TitleIntent {
+  TITLE_INTENT_UNSPECIFIED = 0;
+  CURIOSITY = 1;      // "Why X happens"
+  VALUE_PROMISE = 2;  // "How to X"
+  CONTROVERSY = 3;    // "The truth about X"
+  AUTHORITY = 4;      // "Expert reveals X"
+  URGENCY = 5;        // "Before you X"
+  DISCOVERY = 6;      // "I found X"
+}
+
+message HookVariant {
+  string id = 1;
+  string text = 2;
+  aegis.common.TimeRange time_range = 3;
+  int32 duration_seconds = 4;
+  HookType hook_type = 5;
+  float retention_prediction = 6;  // Predicted retention at hook end
+  string rationale = 7;
+  bool is_selected = 8;
+}
+
+enum HookType {
+  HOOK_TYPE_UNSPECIFIED = 0;
+  COLD_OPEN = 1;       // Jump to exciting moment
+  QUESTION = 2;        // Open with compelling question
+  STATEMENT = 3;       // Bold claim
+  STORY = 4;           // Narrative tease
+  CONFLICT = 5;        // Present tension
+}
+
+message ThumbnailConcept {
+  string id = 1;
+  string description = 2;  // Semantic description
+  string primary_text = 3;
+  string secondary_text = 4;
+  string visual_elements = 5;
+  string emotion = 6;  // What emotion to convey
+  string color_palette = 7;
+  float predicted_ctr = 8;
+  string rationale = 9;
+  bool is_selected = 10;
+}
+
+message PackagingValidation {
+  bool is_valid = 1;
+  float overall_score = 2;
+  
+  // Individual checks
+  ClickbaitCheck clickbait_check = 3;
+  ToneCheck tone_check = 4;
+  ClaimCheck claim_check = 5;
+  
+  repeated string warnings = 6;
+  repeated string errors = 7;
+}
+
+message ClickbaitCheck {
+  bool passed = 1;
+  float score = 2;
+  string explanation = 3;
+}
+
+message ToneCheck {
+  bool passed = 1;
+  float consistency_score = 2;
+  string explanation = 3;
+}
+
+message ClaimCheck {
+  bool passed = 1;
+  float overconfidence_score = 2;
+  string explanation = 3;
+  repeated string flagged_claims = 4;
+}
+
+message GetPackagingSpecRequest {
+  string spec_id = 1;
+}
+
+message GenerateTitlesRequest {
+  string asset_id = 1;
+  string episode_id = 2;
+  aegis.common.Platform platform = 3;
+  int32 num_variants = 4;
+  repeated TitleIntent preferred_intents = 5;
+}
+
+message GenerateTitlesResponse {
+  repeated TitleVariant titles = 1;
+}
+
+message GenerateHooksRequest {
+  string asset_id = 1;
+  string episode_id = 2;
+  aegis.common.Platform platform = 3;
+  int32 num_variants = 4;
+  int32 max_duration_seconds = 5;
+  repeated HookType preferred_types = 6;
+}
+
+message GenerateHooksResponse {
+  repeated HookVariant hooks = 1;
+}
+
+message GenerateThumbnailConceptsRequest {
+  string asset_id = 1;
+  string episode_id = 2;
+  int32 num_concepts = 3;
+  string brand_style = 4;
+}
+
+message GenerateThumbnailConceptsResponse {
+  repeated ThumbnailConcept concepts = 1;
+}
+
+message ValidatePackagingRequest {
+  PackagingSpec spec = 1;
+  ValidationConfig config = 2;
+}
+
+message ValidationConfig {
+  float max_clickbait_score = 1;
+  float min_tone_consistency = 2;
+  float max_overconfidence = 3;
+}
+
+message ValidatePackagingResponse {
+  PackagingValidation validation = 1;
+}
+
+message ListPackagingSpecsRequest {
+  aegis.common.PaginationRequest pagination = 1;
+  string asset_id = 2;
+  string episode_id = 3;
+  aegis.common.Platform platform = 4;
+}
+
+message ListPackagingSpecsResponse {
+  repeated PackagingSpec specs = 1;
+  aegis.common.PaginationResponse pagination = 2;
+}
+

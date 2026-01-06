@@ -1,0 +1,239 @@
+version: '3.9'
+
+services:
+  # ===========================================
+  # Infrastructure Services
+  # ===========================================
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: aegis-postgres
+    environment:
+      POSTGRES_USER: aegis
+      POSTGRES_PASSWORD: aegis_secret
+      POSTGRES_DB: aegis
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aegis"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aegis-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: aegis-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aegis-network
+
+  # ===========================================
+  # gRPC Microservices
+  # ===========================================
+  ingest-service:
+    build:
+      context: ./services/ingest
+      dockerfile: Dockerfile
+    container_name: aegis-ingest
+    environment:
+      - DATABASE_URL=postgresql://aegis:aegis_secret@postgres:5432/aegis
+      - REDIS_URL=redis://redis:6379
+      - SERVICE_PORT=50051
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "50051:50051"
+    volumes:
+      - ./shared:/app/shared
+      - media_storage:/app/media
+    networks:
+      - aegis-network
+
+  intelligence-service:
+    build:
+      context: ./services/intelligence
+      dockerfile: Dockerfile
+    container_name: aegis-intelligence
+    environment:
+      - DATABASE_URL=postgresql://aegis:aegis_secret@postgres:5432/aegis
+      - REDIS_URL=redis://redis:6379
+      - SERVICE_PORT=50052
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "50052:50052"
+    volumes:
+      - ./shared:/app/shared
+    networks:
+      - aegis-network
+
+  programming-service:
+    build:
+      context: ./services/programming
+      dockerfile: Dockerfile
+    container_name: aegis-programming
+    environment:
+      - DATABASE_URL=postgresql://aegis:aegis_secret@postgres:5432/aegis
+      - REDIS_URL=redis://redis:6379
+      - SERVICE_PORT=50053
+      - INTELLIGENCE_SERVICE_URL=intelligence-service:50052
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      intelligence-service:
+        condition: service_started
+    ports:
+      - "50053:50053"
+    volumes:
+      - ./shared:/app/shared
+    networks:
+      - aegis-network
+
+  packaging-service:
+    build:
+      context: ./services/packaging
+      dockerfile: Dockerfile
+    container_name: aegis-packaging
+    environment:
+      - DATABASE_URL=postgresql://aegis:aegis_secret@postgres:5432/aegis
+      - REDIS_URL=redis://redis:6379
+      - SERVICE_PORT=50054
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "50054:50054"
+    volumes:
+      - ./shared:/app/shared
+    networks:
+      - aegis-network
+
+  distribution-service:
+    build:
+      context: ./services/distribution
+      dockerfile: Dockerfile
+    container_name: aegis-distribution
+    environment:
+      - DATABASE_URL=postgresql://aegis:aegis_secret@postgres:5432/aegis
+      - REDIS_URL=redis://redis:6379
+      - SERVICE_PORT=50055
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "50055:50055"
+    volumes:
+      - ./shared:/app/shared
+    networks:
+      - aegis-network
+
+  analytics-service:
+    build:
+      context: ./services/analytics
+      dockerfile: Dockerfile
+    container_name: aegis-analytics
+    environment:
+      - DATABASE_URL=postgresql://aegis:aegis_secret@postgres:5432/aegis
+      - REDIS_URL=redis://redis:6379
+      - SERVICE_PORT=50056
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "50056:50056"
+    volumes:
+      - ./shared:/app/shared
+    networks:
+      - aegis-network
+
+  knowledge-service:
+    build:
+      context: ./services/knowledge
+      dockerfile: Dockerfile
+    container_name: aegis-knowledge
+    environment:
+      - DATABASE_URL=postgresql://aegis:aegis_secret@postgres:5432/aegis
+      - REDIS_URL=redis://redis:6379
+      - SERVICE_PORT=50057
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "50057:50057"
+    volumes:
+      - ./shared:/app/shared
+    networks:
+      - aegis-network
+
+  # ===========================================
+  # FastAPI Gateway
+  # ===========================================
+  api-gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    container_name: aegis-gateway
+    environment:
+      - DATABASE_URL=postgresql://aegis:aegis_secret@postgres:5432/aegis
+      - REDIS_URL=redis://redis:6379
+      - INGEST_SERVICE_URL=ingest-service:50051
+      - INTELLIGENCE_SERVICE_URL=intelligence-service:50052
+      - PROGRAMMING_SERVICE_URL=programming-service:50053
+      - PACKAGING_SERVICE_URL=packaging-service:50054
+      - DISTRIBUTION_SERVICE_URL=distribution-service:50055
+      - ANALYTICS_SERVICE_URL=analytics-service:50056
+      - KNOWLEDGE_SERVICE_URL=knowledge-service:50057
+    depends_on:
+      - ingest-service
+      - intelligence-service
+      - programming-service
+      - packaging-service
+      - distribution-service
+      - analytics-service
+      - knowledge-service
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./shared:/app/shared
+    networks:
+      - aegis-network
+
+volumes:
+  postgres_data:
+  redis_data:
+  media_storage:
+
+networks:
+  aegis-network:
+    driver: bridge
+
